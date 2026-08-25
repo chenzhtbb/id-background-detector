@@ -1,41 +1,23 @@
+import argparse
 import os
 
-import gunicorn.app.base
+import uvicorn
 
 from app import app
 
 DEFAULT_PORT = 8300
 
 
-class StandaloneApplication(gunicorn.app.base.BaseApplication):
-    def __init__(self, app, options=None):
-        self.options = options or {}
-        self.application = app
-        super().__init__()
-
-    def load_config(self):
-        for key, value in self.options.items():
-            self.cfg.set(key.lower(), value)
-
-    def load(self):
-        return self.application
-
-
 def main():
-    workers = int(os.environ.get('WORKERS', max(1, os.cpu_count() or 1)))
-    host = os.environ.get('HOST', '0.0.0.0')
-    port = int(os.environ.get('PORT', DEFAULT_PORT))
-    StandaloneApplication(
-        app,
-        {
-            'bind': f'{host}:{port}',
-            'workers': workers,
-            'worker_class': 'uvicorn.workers.UvicornWorker',
-            'accesslog': None,
-            'errorlog': '-',
-            'loglevel': 'error',
-        },
-    ).run()
+    parser = argparse.ArgumentParser(description='证件照背景检测服务')
+    parser.add_argument('--host', default=os.environ.get('HOST', '0.0.0.0'),
+                        help='监听地址')
+    parser.add_argument('--port', type=int,
+                        default=int(os.environ.get('PORT', DEFAULT_PORT)),
+                        help='监听端口')
+    args = parser.parse_args()
+
+    uvicorn.run(app, host=args.host, port=args.port)
 
 
 if __name__ == '__main__':
