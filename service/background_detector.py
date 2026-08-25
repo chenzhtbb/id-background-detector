@@ -115,8 +115,8 @@ class Detector(object):
     - 任何异常/超时均打印到控制台并返回 {'face': False, 'white': False}。
     """
 
-    def __init__(self, white_saturation=40, white_value=200, white_ratio=0.3,
-                 face_margin=0.2, pool_size=None, max_side=1024,
+    def __init__(self, white_saturation=40, white_value=180, white_ratio=0.2,
+                 face_margin=0.1, pool_size=None, max_side=1024,
                  num_threads=None, timeout=30, use_pool=True):
         # HSV 中白色的判定：饱和度上限（低于该值视为无色/白色）
         self.white_saturation = white_saturation
