@@ -1,10 +1,13 @@
-# 证件照背景检测服务
-# 目标平台：NVIDIA DGX Spark（aarch64 / ARM64）
-# 基础镜像：NVCR 官方 PyTorch 镜像（arm64，自带 CUDA/OpenCV 生态）
-
+# ============================================================
+# 证件照背景检测服务 Docker 镜像
+# 目标平台: NVIDIA DGX Spark (aarch64 / arm64, Blackwell GPU)
+# 构建:     docker build -t id-background-detector .
+# 运行:     docker run --gpus all -p 8300:8300 id-background-detector
+# ============================================================
 FROM nvcr.io/nvidia/pytorch:26.06-py3
 
-ENV PYTHONUNBUFFERED=1 \
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     HOST=0.0.0.0 \
@@ -12,18 +15,20 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
+# 1) 安装 OpenCV headless 运行依赖 (仅需 libGL/glib, 无需 X11 库)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+# 2) 安装项目依赖 (基础镜像已带 torch/opencv, pip 跳过已装包, 不重复下载)
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
+# 3) 复制项目代码
 COPY . .
-
-# 使用非 root 用户运行（MTCNN 权重随包内置，无需联网下载）
-RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
-USER appuser
 
 EXPOSE 8300
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8300/', timeout=3)" || exit 1
-
+# 默认生产模式: uvicorn 单进程 (MTCNN 人脸检测, 并发由进程池承担)
 CMD ["python", "main.py"]
